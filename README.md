@@ -10,6 +10,7 @@ BIM_WP/
 ├── protocol/
 │   └── metric_codes.md                    # 统一指标代号字典、脱敏红线与双模式极简回执模板
 ├── tasks/
+│   ├── 00_architecture_brief_request.md   # [前置核对] 任务 00：1 屏脱敏总体管线与架构契约摘要
 │   ├── 01_stutter_diag_playbook.md        # [已完成] 任务 01：卡顿数据采集剧本
 │   └── 02_p0_fix_and_verify_playbook.md   # [当前活跃] 任务 02：P0 级根治改造单与回归验证剧本
 ├── scripts/
@@ -22,11 +23,12 @@ BIM_WP/
     └── ue53_streaming_ab_test.ini         # 流送分帧 A/B 控制台快速测试命令
 ```
 
-## 当前任务（任务 02）内网 Agent 一句话启动指令
+## 内网 Agent 一句话启动指令
 
-在内网执行 `git pull` 后，直接对内网 Agent 发送：
-
-> 请阅读 `tasks/02_p0_fix_and_verify_playbook.md`，结合 `patches/BimCpuRayPickerSubsystem.*` 与 `patches/ue53_p0_engine_config.ini` 按 P0-1 到 P0-4 逐项实施改造与验证（重点消除 `BimPersistentModelActor.cpp:893` 的 `BeginPlay` 同步 `LoadObject`、修正 ISM 为 `Static + NoCollision + AffectNav=false` 并接入 CPU 拾取、启用 IoStore 与流送分帧、排查 `t>=10s` 纯漫游 1 秒 GPU 尖峰），完成后严格按文末「P0 回归验证紧凑回执模板」一屏输出脱敏结果。
+- **第一步（先对齐架构边界，零改代码，30 秒出图）**：
+  > 请阅读 `tasks/00_architecture_brief_request.md`，严格按脱敏规范与文末 ≤30 行模板输出当前总体管线与架构契约摘要。
+- **第二步（确认无业务冲突后实施 P0 改造）**：
+  > 请阅读 `tasks/02_p0_fix_and_verify_playbook.md`，结合 `patches/BimCpuRayPickerSubsystem.*` 与 `patches/ue53_p0_engine_config.ini` 按 P0-1 到 P0-4 逐项实施改造与验证，完成后严格按文末「P0 回归验证紧凑回执模板」一屏输出脱敏结果。
 
 ## 协作闭环与安全原则
 
