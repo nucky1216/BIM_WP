@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-parse_streaming_log.py — UE 5.3 流送日志 & CSV 慢帧离线脱敏统计脚本
+parse_streaming_log.py — UE 5.3 流送日志 & CSV 慢帧统计脚本
 特点：
-  - 仅依赖 Python 3 标准库，完全离线运行；
+  - 仅依赖 Python 3 标准库，离线运行；
   - 自动解析 UE Log 中的 FlushAsyncLoading 触发源、WP Cell 加载/卸载频次（识别乒乓抖动）、
     TimeLimitExceeded、SlowStreaming、GC 耗时等关键告警；
   - 可选解析 Unreal Insights / CsvProfile 导出的 CSV，自动剔除开局前 N 帧，统计漫游期
     Avg / P50 / P95 / P99 / Max 与 Top 10 慢帧；
-  - 严格脱敏：剥离所有绝对盘符与敏感目录，仅保留引擎日志类别、Cell 短名及统计数值。
+  - 输出自动缩短长路径，仅保留引擎日志类别、Cell 短名及统计数值。
 
 用法：
   python scripts/parse_streaming_log.py --log "<Saved/Logs/xxx.log>"
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
-# 常见脱敏正则：盘符路径 & /Game/... 长路径仅保留末尾短名
+# 缩短日志中的本地路径与长包路径，保持汇总输出紧凑
 RE_WIN_PATH = re.compile(r"[A-Za-z]:\\[^\s'\",)\]]+")
 RE_UE_PKG = re.compile(r"/[A-Za-z0-9_]+(?:/[A-Za-z0-9_\-\.]+){2,}")
 
@@ -40,8 +40,8 @@ RE_WP_CELL_STATE = re.compile(
 )
 
 
-def desensitize(line: str) -> str:
-    """脱敏单行日志：去除本地绝对路径，将长 UE 路径缩短为末尾对象名。"""
+def shorten_paths(line: str) -> str:
+    """缩短单行日志中的长路径，保留末尾文件名/对象名以便阅读。"""
     s = RE_WIN_PATH.sub(lambda m: f"<Path>/{Path(m.group(0)).name}", line)
     s = RE_UE_PKG.sub(lambda m: f"<Pkg>/{m.group(0).rsplit('/', 1)[-1]}", s)
     return s.strip()
@@ -78,7 +78,7 @@ def analyze_log(log_path: Path) -> None:
                 continue
 
             if RE_FLUSH.search(line):
-                clean = desensitize(line)
+                clean = shorten_paths(line)
                 if "WorldPartitionLevelStreamingDynamic::RequestLevel" in line:
                     flush_sources["WP_RequestLevel(AlwaysLoaded/Block)"] += 1
                 elif "ULevelStreaming::RequestLevel" in line:
@@ -112,7 +112,7 @@ def analyze_log(log_path: Path) -> None:
                 cell_events[state] += 1
                 cell_toggles[cell_name] += 1
 
-    print("=== UE Log Streaming Analysis (Desensitized) ===")
+    print("=== UE Log Streaming Analysis ===")
     total_flush = sum(flush_sources.values())
     print(f"[FlushAsyncLoading] TotalHits={total_flush} | Breakdown={dict(flush_sources)}")
     for idx, sample in enumerate(flush_samples, 1):
@@ -251,7 +251,7 @@ def analyze_csv(csv_path: Path, skip_frames: int, top_n: int) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="UE 5.3 流送日志与 CSV 慢帧脱敏统计脚本")
+    parser = argparse.ArgumentParser(description="UE 5.3 流送日志与 CSV 慢帧统计脚本")
     parser.add_argument("--log", type=str, default="", help="UE 运行日志路径 (.log)")
     parser.add_argument("--csv", type=str, default="", help="性能统计 CSV 路径 (可选)")
     parser.add_argument("--skip-frames", type=int, default=300, help="CSV 统计时跳过开局前 N 帧（默认 300）")

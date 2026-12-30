@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-collect_ue_config.py — UE 5.3 流送 / GC / 渲染 / 打包配置离线脱敏采集脚本
+collect_ue_config.py — UE 5.3 流送 / GC / 渲染 / 打包配置检查脚本
 特点：
-  - 仅依赖 Python 3 标准库，无第三方包，完全离线运行；
+  - 仅依赖 Python 3 标准库，无第三方包，离线运行；
   - 自动解析项目 Config/DefaultEngine.ini 与 Config/DefaultGame.ini（支持 UE 的 + / - / ! 前缀语法）；
-  - 输出严格脱敏（不打印绝对路径与项目真实名），直接生成 protocol/metric_codes.md 定义的 C 组与 R 组代号串。
+  - 输出紧凑的流送、GC 与渲染配置摘要。
 
 用法：
   python scripts/collect_ue_config.py --project "<UE项目根目录>"
@@ -115,7 +115,7 @@ def fmt_val(val: str, src: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="UE 5.3 配置离线脱敏采集工具")
+    parser = argparse.ArgumentParser(description="UE 5.3 配置离线检查工具")
     parser.add_argument("--project", type=str, default="", help="UE 项目根目录（包含 Config/）")
     parser.add_argument("--engine-ini", type=str, default="", help="直接指定 DefaultEngine.ini 路径")
     parser.add_argument("--game-ini", type=str, default="", help="直接指定 DefaultGame.ini 路径")
@@ -191,7 +191,7 @@ def main() -> int:
     gc_cluster = lookup_any(eng, [(gc, "gc.CreateGCClusters")], "1", as_bool=True)
     gc_flush = lookup_any(eng, [(gc, "gc.FlushStreamingOnGC")], "0", as_bool=True)
 
-    print(f"=== UE Config Summary (Desensitized | Engine={eng_ver}) ===")
+    print(f"=== UE Config Summary (Engine={eng_ver}) ===")
     print(f"[Streaming] ALT={fmt_val(*c_alt)} | EDL={fmt_val(*c_edl)} | TimeLimit={fmt_val(*c_tl)}ms")
     print(
         f"[Streaming] RegGran={fmt_val(*c_rg)} | UnregGran={fmt_val(*c_ug)} | "

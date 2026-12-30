@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-profile_bim_fbx_bpy.py — Blender (bpy) 离线 BIM FBX 几何画像脱敏统计脚本
+profile_bim_fbx_bpy.py — Blender (bpy) 离线 BIM FBX 几何画像统计脚本
 用途：
   配合 tasks/05_preprocess_geometry_profile_request.md，一键扫描原始或预处理后的 BIM FBX，
   输出：
@@ -51,7 +51,7 @@ def get_category(obj: "bpy.types.Object") -> str:
             val = str(obj[key]).strip()
             if val:
                 return val
-    # 兜底：若无自定义属性，提取前缀并脱敏截断
+    # 兜底：若无自定义属性，提取对象名前缀作为类别标识
     name = obj.name.split("[", 1)[0].split("_", 1)[0].strip()
     return name[:24] if name else "Unknown"
 
@@ -172,7 +172,7 @@ def main() -> int:
     unique_meshes = len(mesh_users)
     t_total = time.perf_counter() - t0
 
-    print("=== BIM FBX Geometry Profile (Desensitized | Blender bpy) ===")
+    print("=== BIM FBX Geometry Profile (Blender bpy) ===")
     print(
         f"Objects={total_objs} | UniqueMeshes={unique_meshes} | TotalTris={total_tris/1e4:.1f}W | "
         f"ImportTime={t_import:.1f}s | TotalTime={t_total:.1f}s"
