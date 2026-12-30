@@ -38,9 +38,12 @@
    - 改为**优先以 FBX 共享的 Mesh DataBlock 名称/身份作为主去重键**（同一 MeshDB 直接复用同一个 `UStaticMesh`，仅在此基础上叠加 `ClassifyPrimitive` 的 `UnitBox` 收敛），配合步骤 1 的 `group_size <= 8` 合批，将最终进 UE 的唯一 `UStaticMesh` 与注册组件数从 **`12,038 / 9,112` 直接压降到 `≤ 1,000 ~ 1,500`（狂降 85%+）**！
 2. **新增纯 `Opaque` 主材质**：
    - 鉴于显隐走代码缩零与 `SetVisibility`、材质不读 `OpacityMask`，新增 BlendMode = `Opaque` 的主材质（保留 `PerInstanceCustomData3Vector` 乘 BaseColor）；不透明构件全部使用 `Opaque` 材质，真玻璃使用独立 `Translucent` 材质；原有两套旧母材质保持不动兼容历史包。
-3. **启用导入侧 `-SplitCellSize=4200` + 放宽 WP `LoadingRange`**：
-   - 对多实例 ISM 启用 `-SplitCellSize=4200`，单 ISM 实例上限压降至 `2500 ~ 3000`，清空高层常驻巨块；
-   - 主图 WP `MainGrid` 的 `LoadingRange` 从 `10000` 放宽至 `18000 ~ 24000`（`~2.5x CellSize`）。
+3. **启用导入侧 `-SplitCellSize=4200` + 开启 `PlaceSmallActorsUsingLocation` 免移 Origin 根治跨轴常驻**：
+   - 对多实例 ISM 启用 `-SplitCellSize=4200`，单 ISM 实例上限压降至 `2500 ~ 3000`；
+   - **核心配置（免挪 Origin、免重 Cook 主关卡）**：在 `DefaultEngine.ini`（`[ConsoleVariables]`）或 CB 关卡 `WorldPartitionRuntimeSpatialHash` 属性中开启 **`wp.Runtime.RuntimeSpatialHashPlaceSmallActorsUsingLocation=1`**（`PlaceSmallActorsUsingLocation = Enabled`）。经 UE 5.3 源码 `RuntimeSpatialHashGridHelper.cpp:173` 核实，开启后所有 2D 包围盒面积 `<= CellSize²` 的 Actor 均按 `Bounds.GetCenter()` 强制落 `L0` 单格，彻底免疫压 `X=Origin.X` / `Y=Origin.Y` 十字轴与压格线被踢进顶层常驻；同时检查残余单件超边长网格（如 `11,610 cm` 零件），若其 2D 面积 `<= 8486²` 即可自动落 `L0` 无需拆几何（仅面积也超 `CellArea` 时才切块）；
+   - **底图边界核查**：确认主底图 `WorldBounds` 完整覆盖当前与未来动态挂载范围（防 `InjectExternalStreamingObjectGrid` 的层数截断与超界 `Clamp(0, GridSize)`）；
+   - 主图 WP `MainGrid` 的 `LoadingRange` 从 `10000` 放宽至 `18000 ~ 24000`（`~2.5x CellSize`，确保按中心点落 `L0` 的边界构件有充足加载缓冲）。
+   - *（注：若后续大版本窗口允许主关卡与全部 CB 同步重 Cook，可额外统一关闭 `wp.Runtime.RuntimeSpatialHashUseAlignedGridLevels=0`；严禁仅单边修改 `UseAlignedGridLevels`。）*
 4. **对所有不透明静态 BIM 开启 UE 5.3 Nanite（核心：1% Fallback 防显存双重存储）**：
    - 构建 `UStaticMesh` 前对不透明静态网格配置（参考 UE 5.3 `EngineTypes.h:2814`）：
      ```cpp
@@ -74,7 +77,7 @@
 ```text
 [Task04 终极版基准验收记录 | UE=5.3]
 1.配置项: 定向减面(小件/巨模)=___ | 预处理切块(Cell/MaxTris/MergeGrp<=)=___ | 堵死UE二次打碎=___
-  玻璃拆分=___ | Opaque材质=___ | Nanite(Enabled/Fallback%)=___ | -SplitCellSize=___ | LoadingRange=___ | CesiumSimulLoads=___ | SubBounds=___
+  玻璃拆分=___ | Opaque材质=___ | Nanite(Enabled/Fallback%)=___ | -SplitCellSize=___ | PlaceSmallByLoc=___ | LoadingRange=___ | CesiumSimulLoads=___ | SubBounds=___
 2.资产瘦身对比 (旧包 -> 终极新包):
   实例累计面: 2783W -> ___W | Packages: 12082 -> ___ | ucas体积: 549.5MB -> ___MB
   唯一Mesh: 12038 -> ___ | 注册Comp: 9112 -> ___ | 单Mesh最大面数: ___W | MaxSpan: 99076 -> ___ | 高层常驻Actor: ___ -> ___

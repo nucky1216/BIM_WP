@@ -77,3 +77,7 @@
    - 显隐不走 `OpacityMask` 却全员背着 `Masked` 材质；在 920 万面非 Nanite + `Masked` 下强开 VSM 导致 PrePass 飙至 `109.7 ms`、Shadow 飙至 `207.4 ms`。
 6. **症结 6 — 显存膨胀（~7.0~7.8 GB 增量）+ 室内 MEP 未分近景网格 + 离线耗时 50 分钟**：
    - 12,038 独立非 Nanite Mesh 对齐开销 + 巨型 VB + 全局 MDF 导致显存偏高；室内 MEP 末端占 57.4% 面数，多建筑大场景适合分流近景 WP Grid；Blender 单线程拓扑清理（830s）+ E2 拆分（784s）+ 两次读 FBX（929s）构成 50 分钟离线耗时瓶颈。
+7. **症结 7 — WP 跨十字轴（`X=Origin.X` / `Y=Origin.Y`）与 CB 注入落顶层常驻机理（UE 5.3 源码实锤）**：
+   - 在默认 `UseAlignedGridLevels=true` 下，所有非顶层 `GridSize` 为偶数（2 的幂），导致 `X=Origin.X` 和 `Y=Origin.Y` 两条无限延伸的十字轴线在每层都是格子分割缝；任何压线构件（哪怕 10cm 宽）都会因 `GetNumIntersectingCells >= 2` 被踢入源顶层，并经 `InjectExternalStreamingObjectGrid` 强制映射到目标顶层，由 `GetNonSpatiallyLoadedCells` 无条件激活常驻；
+   - **免移 Origin 的 UE 5.3 原厂根治开关**：开启 `wp.Runtime.RuntimeSpatialHashPlaceSmallActorsUsingLocation=1`（`RuntimeSpatialHashGridHelper.cpp:173`），所有 2D 面积 `<= CellSize²` 的 Actor/Cluster（含长条形单件超边长但面积未超标的构件）直接按中心点 `Bounds.GetCenter()` 落 `L0` 单格，**无需挪动主关卡 Origin 或重 Cook 主关卡**；大版本统一重 Cook 时可叠加 `UseAlignedGridLevels=false`（`GridSize=2^k+1` 消除十字缝）；
+   - **CB 注入底图防护**：`InjectExternalStreamingObjectGrid`（`WorldPartitionRuntimeSpatialHash.cpp:412-433`）存在层数 `Min` 截断与超界 `Clamp(0, GridSize)` 越界隐患，主底图 Cook 时需预先确保 `WorldBounds` 完整覆盖未来全部动态挂载作业区。
