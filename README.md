@@ -6,32 +6,35 @@
 
 ```text
 BIM_WP/
-├── README.md                              # 总控入口与协作闭环说明
+├── README.md                                  # 总控入口与协作闭环说明
 ├── protocol/
-│   └── metric_codes.md                    # 统一指标代号字典、脱敏红线与双模式极简回执模板
+│   └── metric_codes.md                        # 统一指标代号字典、脱敏红线与极简回执模板
 ├── tasks/
-│   ├── 00_architecture_brief_request.md   # [前置核对] 任务 00：1 屏脱敏总体管线与架构契约摘要
-│   ├── 01_stutter_diag_playbook.md        # [已完成] 任务 01：卡顿数据采集剧本
-│   └── 02_p0_fix_and_verify_playbook.md   # [当前活跃] 任务 02：P0 级根治改造单与回归验证剧本
+│   ├── 00_architecture_brief_request.md       # [已合并入任务03] 精简架构契约模板
+│   ├── 01_stutter_diag_playbook.md            # [已完成] 任务 01：卡顿数据采集剧本
+│   ├── 02_p0_fix_and_verify_playbook.md       # [已完成] 任务 02：P0 根治改造单（12.6s LoadObject / 86ms 物理体已清零）
+│   └── 03_p1_architecture_and_nanite_playbook.md  # [当前活跃] 任务 03：管线框架全景梳理 + P1 终极攻坚
 ├── scripts/
-│   ├── collect_ue_config.py               # 离线脚本（零依赖）：提取 UE 5.3 流送/GC/渲染/打包配置
-│   └── parse_streaming_log.py             # 离线脚本（零依赖）：解析 UE Log / CSV 慢帧与 FlushAsyncLoading
+│   ├── collect_ue_config.py                   # 离线脚本（零依赖）：提取 UE 5.3 流送/GC/渲染/打包配置
+│   └── parse_streaming_log.py                 # 离线脚本（零依赖）：解析 UE Log / CSV 慢帧与 FlushAsyncLoading
 └── patches/
-    ├── BimCpuRayPickerSubsystem.h         # UE 5.3 零 Chaos 碰撞 BIM CPU 射线拾取子系统（头文件）
-    ├── BimCpuRayPickerSubsystem.cpp       # UE 5.3 零 Chaos 碰撞 BIM CPU 射线拾取子系统（实现）
-    ├── ue53_p0_engine_config.ini          # P0 级推荐配置（IoStore + 流送分帧 + 渲染/Cesium 调优项）
-    └── ue53_streaming_ab_test.ini         # 流送分帧 A/B 控制台快速测试命令
+    ├── BimCpuRayPickerSubsystem.h             # [v2] 零 Chaos 碰撞 CPU 射线拾取（已修 Distance=0 空心遮挡 + 三角面/SubBounds 精检）
+    ├── BimCpuRayPickerSubsystem.cpp           # [v2] 同上实现文件
+    ├── ue53_p0_engine_config.ini              # P0 级配置包（IoStore + 流送分帧）
+    ├── ue53_p1_nanite_vsm_config.ini          # [新增] P1 级配置包（Nanite 池 + VSM + MDF/Cesium 显存控制）
+    └── ue53_streaming_ab_test.ini             # 流送分帧 A/B 控制台快速测试命令
 ```
 
-## 内网 Agent 一句话启动指令
+## 当前任务（任务 03）内网 Agent 一句话启动指令
 
-- **第一步（先对齐架构边界，零改代码，30 秒出图）**：
-  > 请阅读 `tasks/00_architecture_brief_request.md`，严格按脱敏规范与文末 ≤30 行模板输出当前总体管线与架构契约摘要。
-- **第二步（确认无业务冲突后实施 P0 改造）**：
-  > 请阅读 `tasks/02_p0_fix_and_verify_playbook.md`，结合 `patches/BimCpuRayPickerSubsystem.*` 与 `patches/ue53_p0_engine_config.ini` 按 P0-1 到 P0-4 逐项实施改造与验证，完成后严格按文末「P0 回归验证紧凑回执模板」一屏输出脱敏结果。
+在内网执行 `git pull` 后，直接对内网 Agent 发送：
+
+> 请阅读 `tasks/03_p1_architecture_and_nanite_playbook.md`：
+> 1. 先按「第一部分」梳理当前端到端管线流程、底层框架与核心实现（内网落盘完整文档，并在回复中按「回执 A」输出 ≤45 行脱敏浓缩架构卡）；
+> 2. 随后结合 `patches/BimCpuRayPickerSubsystem.*`（v2）与 `patches/ue53_p1_nanite_vsm_config.ini`，按 P1-1 到 P1-4 推进 `UBimRebuildSubsystem` 异步并发限流、开启不透明 Nanite+VSM、启用 `-SplitCellSize` 空间分桶与长尾合批、升级 PickerV2，并在验证后按「回执 B」一屏输出回归对比。
 
 ## 协作闭环与安全原则
 
-1. **外网 → 内网**：推送自包含改造任务单、零依赖离线脚本及可落地的参考代码/配置补丁。
-2. **内网本地执行**：`git pull` 后由内网 Agent 一次跑完改造与回归对比，把多轮往返压为 1 轮。
-3. **人工审核回传**：回执严格脱敏（仅含性能数值、引擎原生 CVar/Scope 名与抽象统计），经人工审阅后通过单张截屏或紧凑文本回传。
+1. **外网 → 内网**：推送自包含任务单、零依赖离线脚本及可落地的参考代码/配置补丁。
+2. **内网本地执行**：`git pull` 后由内网 Agent 一次跑完架构梳理、改造与回归对比。
+3. **人工审核回传**：回执严格脱敏（仅含抽象架构描述、性能数值、引擎原生 CVar/Scope 名），经人工审阅后通过截屏或紧凑文本回传。
